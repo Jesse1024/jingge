@@ -11,7 +11,10 @@
     nameEl.textContent = J.field(window.LIBRARY.name);
     var srcLink = document.querySelector(".mark a.quiet");
     if (srcLink) srcLink.textContent = traditional ? "來源" : "来源";
-    lineEl.textContent = traditional ? "五部常誦" : "五部常诵";
+    var n = window.LIBRARY.books.length;
+    var cn = "零一二三四五六七八九十";
+    var count = cn.charAt(n) || String(n);
+    lineEl.textContent = (traditional ? count + "部常誦" : count + "部常诵");
     langBtn.textContent = traditional ? "简" : "繁";
     langBtn.setAttribute("aria-label", traditional ? "改用简体" : "改用繁体");
 

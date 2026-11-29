@@ -404,6 +404,94 @@ def book(bid, title, label, translator, era, seal, cloth, blurb, source, section
     }
 
 
+PLATFORM_CHAPTERS = [
+    "六祖壇經_行由品.wiki",
+    "六祖壇經_般若品.wiki",
+    "六祖壇經_疑問品.wiki",
+    "六祖壇經_定慧品.wiki",
+    "六祖壇經_坐禪品.wiki",
+    "六祖壇經_懺悔品.wiki",
+    "六祖壇經_機緣品.wiki",
+    "六祖壇經_頓漸品.wiki",
+    "六祖壇經_護法品.wiki",
+    "六祖壇經_付囑品.wiki",
+]
+
+
+def normalize_platform(text: str) -> str:
+    """Keep the transcription, and only fold characters that are plainly the same word."""
+    text = re.sub(r"-\{([^{}]+)\}-", r"\1", text)
+    text = text.replace("[偏]", "遍")
+    text = text.replace("(毛匊)", "毱")
+    text = text.replace("付嘱", "付囑")
+    text = text.replace("去处", "去處")
+    text = text.replace("痴", "癡")
+    text = text.replace("于", "於")
+    text = text.replace("余日", "餘日").replace("余月", "餘月").replace("余物", "餘物")
+    text = text.replace("明鏡亦非台", "明鏡亦非臺")
+    text = text.replace("血脉", "血脈")
+    text = text.replace("吃肉", "喫肉")
+    text = text.replace("恒沙", "恆沙")
+    text = text.replace("藴", "蘊")
+    text = text.replace("征詰", "徵詰")
+    return text
+
+
+def build_platform() -> dict:
+    sections = []
+    for name in PLATFORM_CHAPTERS:
+        path = SRC / name
+        if not path.exists():
+            raise SystemExit(f"missing {name}")
+        raw = strip_wiki_noise(normalize_platform(path.read_text(encoding="utf-8")))
+        heading = None
+        blocks = []
+        verse = False
+        for line in raw.splitlines():
+            raw_line = line.strip()
+            if not raw_line or raw_line.startswith("|") or raw_line.startswith("{") or raw_line.startswith("}"):
+                continue
+            if raw_line.startswith("Category:") or raw_line in {"Footer", "PD-old"}:
+                continue
+            is_colon = raw_line.startswith(":")
+            text = clean(raw_line.lstrip(":"))
+            if not text or "http://" in text or "https://" in text:
+                continue
+            if re.fullmatch(r".{1,8}品第[一二三四五六七八九十]+", text):
+                heading = text
+                continue
+            if is_colon:
+                verse = True
+                blocks.append(block("verse", text))
+                continue
+            if "偈曰" in text or "頌曰" in text or "聽吾偈" in text or "聽吾讖" in text:
+                verse = True
+                blocks.append(block("prose", text))
+                continue
+            if verse and len(text) <= 28 and "曰" not in text[:6]:
+                blocks.append(block("verse", text))
+                continue
+            verse = False
+            blocks.append(block("prose", text))
+        if not heading or not blocks:
+            raise SystemExit(f"unparsed {name}: heading={heading} blocks={len(blocks)}")
+        sections.append(section("chapter", heading, blocks))
+    if len(sections) != 10:
+        raise SystemExit(f"platform chapters {len(sections)}")
+    return book(
+        "platform",
+        "六祖大師法寶壇經",
+        "壇經",
+        "惠能說，門人法海集記",
+        "唐",
+        "壇",
+        "pine",
+        "惠能在韶州說的頓教。十品，從賣柴、得法，講到臨終付囑。",
+        "正文用中文維基文庫《六祖壇經》十品：行由、般若、疑問、定慧、坐禪、懺悔、機緣、頓漸、護法、付囑。這是後世所稱的宗寶本，十品通行本；唐惠能說，法海集記。契嵩的贊、德異序、附錄和跋沒有收進正文。維基文庫錄文依 CC BY-SA 署名使用。",
+        sections,
+    )
+
+
 def main() -> None:
     books = [
         build_heart(),
@@ -411,6 +499,7 @@ def main() -> None:
         build_amitabha(),
         build_pumen(),
         build_fortytwo(),
+        build_platform(),
     ]
     library = {
         "name": bi_t("經閣"),

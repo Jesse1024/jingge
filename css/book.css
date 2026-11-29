@@ -147,6 +147,7 @@ button, a { font-family: inherit; }
 .vol[data-cloth="ochre"] .cover { background: linear-gradient(180deg, #9a6a38, #5c3c1c 74%); }
 .vol[data-cloth="azurite"] .cover { background: linear-gradient(180deg, #2f5c60, #16383c 74%); }
 .vol[data-cloth="ink"] .cover { background: linear-gradient(180deg, #3a342e, #1c1916 76%); }
+.vol[data-cloth="pine"] .cover { background: linear-gradient(180deg, #3e5646, #1a2a20 74%); }
 
 .stitch {
   position: absolute;
