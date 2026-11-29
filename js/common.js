@@ -1,6 +1,7 @@
 (function () {
   var LANG_KEY = "jingge-lang";
-  var NOTE_KEY = "jingge-note";
+  var GLOSS_KEY = "jingge-gloss";
+  var COMMENT_KEY = "jingge-comment";
 
   function lang() {
     return localStorage.getItem(LANG_KEY) === "s" ? "s" : "t";
@@ -10,12 +11,20 @@
     localStorage.setItem(LANG_KEY, next === "s" ? "s" : "t");
   }
 
-  function notesOn() {
-    return localStorage.getItem(NOTE_KEY) === "1";
+  function glossOn() {
+    return localStorage.getItem(GLOSS_KEY) !== "0";
   }
 
-  function setNotes(on) {
-    localStorage.setItem(NOTE_KEY, on ? "1" : "0");
+  function setGloss(on) {
+    localStorage.setItem(GLOSS_KEY, on ? "1" : "0");
+  }
+
+  function commentOn() {
+    return localStorage.getItem(COMMENT_KEY) !== "0";
+  }
+
+  function setComment(on) {
+    localStorage.setItem(COMMENT_KEY, on ? "1" : "0");
   }
 
   function field(node) {
@@ -67,8 +76,10 @@
   window.Jingge = {
     lang: lang,
     setLang: setLang,
-    notesOn: notesOn,
-    setNotes: setNotes,
+    glossOn: glossOn,
+    setGloss: setGloss,
+    commentOn: commentOn,
+    setComment: setComment,
     field: field,
     zhNum: zhNum,
     esc: esc,

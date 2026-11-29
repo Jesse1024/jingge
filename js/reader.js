@@ -7,21 +7,13 @@
     return;
   }
 
-  var KIND = {
-    prose: { fs: 22, ls: 0.14 },
-    verse: { fs: 22, ls: 0.3 },
-    mantra: { fs: 22, ls: 0.42 },
-    head: { fs: 24, ls: 0.26 },
-    aside: { fs: 16, ls: 0.06 },
-    gap: { fs: 22, ls: 0 }
-  };
-  var PITCH = 36;
-
   var stage = document.getElementById("stage");
   var titleEl = document.getElementById("bar-title");
   var langBtn = document.getElementById("lang");
+  var glossBtn = document.getElementById("gloss");
   var noteBtn = document.getElementById("note");
-  var posKey = "jingge-pos-" + book.id;
+  var posKey = "jingge-h-" + book.id;
+  var notes = (window.NOTES && window.NOTES[book.id]) || [];
 
   var pages = [];
   var view = 0;
@@ -29,115 +21,113 @@
   var anchor = 0;
   var busy = false;
 
-  function adv(ch, kind) {
-    var spec = KIND[kind] || KIND.prose;
-    var narrow = ch.charCodeAt(0) < 128;
-    var glyph = narrow ? spec.fs * 0.5 : spec.fs;
-    return glyph + spec.fs * spec.ls;
+  function blockNote(si, bi) {
+    var sec = notes[si] || {};
+    var blocks = sec.blocks || [];
+    return blocks[bi] || {};
   }
 
-  function runEm(text, kind) {
-    var em = 0;
-    for (var ch of text) em += adv(ch, kind);
-    return em;
-  }
-
-  function flatten() {
-    var runs = [];
-    function push(kind, text, note) {
-      if (!text) return;
-      runs.push({ kind: kind, text: text, em: runEm(text, kind), note: note || "" });
-    }
-    book.sections.forEach(function (sec) {
-      if (sec.heading) {
-        if (runs.length) push("gap", "　", "");
-        push("head", J.field(sec.heading), "");
-      }
-      sec.blocks.forEach(function (block) {
-        var text = J.field(block.text);
-        var note = block.note ? J.field(block.note) : "";
-        var kind = block.kind === "verse" ? "verse"
-          : block.kind === "mantra" ? "mantra"
-          : block.kind === "note" ? "aside"
-          : "prose";
-        push(kind, text, note);
-      });
-    });
-    return runs;
-  }
-
-  function split(run, room) {
-    var chars = Array.from(run.text);
-    var em = 0;
-    var i = 0;
-    for (; i < chars.length; i++) {
-      var a = adv(chars[i], run.kind);
-      if (i > 0 && em + a > room) break;
-      em += a;
-    }
-    if (i === 0) {
-      i = 1;
-      em = adv(chars[0], run.kind);
-    }
-    var head = { kind: run.kind, text: chars.slice(0, i).join(""), em: em, note: run.note };
-    var rest = chars.slice(i).join("");
-    var tail = rest ? { kind: run.kind, text: rest, em: runEm(rest, run.kind), note: run.note } : null;
-    return [head, tail];
-  }
-
-  function paginate(runs, colHeight, colsPerPage) {
-    var columns = [];
-    var col = [];
-    var used = 0;
-    var queue = runs.slice();
-
-    function close() {
-      if (!col.length) return;
-      columns.push(col);
-      col = [];
-      used = 0;
-    }
-
-    while (queue.length) {
-      var run = queue.shift();
-      var room = colHeight - used;
-      if ((run.kind === "verse" || run.kind === "head") && used > 0 && run.em > room && run.em <= colHeight) {
-        close();
-        queue.unshift(run);
-        continue;
-      }
-      if (used > 0 && run.em > room) {
-        var parts = split(run, room);
-        if (parts[0]) col.push(parts[0]);
-        close();
-        if (parts[1]) queue.unshift(parts[1]);
-        continue;
-      }
-      if (run.em > colHeight) {
-        var broken = split(run, colHeight - used);
-        if (broken[0]) col.push(broken[0]);
-        close();
-        if (broken[1]) queue.unshift(broken[1]);
-        continue;
-      }
-      col.push(run);
-      used += run.em;
-    }
-    close();
-
+  function units() {
     var out = [];
-    for (var i = 0; i < columns.length; i += colsPerPage) {
-      out.push(columns.slice(i, i + colsPerPage));
+    var showGloss = J.glossOn();
+    var showComment = J.commentOn();
+    book.sections.forEach(function (sec, si) {
+      if (sec.heading) out.push({ kind: "head", text: J.field(sec.heading) });
+      var buf = [];
+      function flush() {
+        if (!buf.length) return;
+        var text = buf.map(function (b) { return b.text; }).join("");
+        var gloss = buf.map(function (b) { return b.gloss; }).filter(Boolean).join("");
+        var comment = "";
+        var by = "";
+        buf.forEach(function (b) {
+          if (b.comment) {
+            comment = b.comment;
+            by = b.by || "";
+          }
+        });
+        out.push({
+          kind: buf[0].kind === "verse" ? "verse" : buf[0].kind,
+          text: text,
+          gloss: showGloss ? gloss : "",
+          comment: showComment ? comment : "",
+          by: by
+        });
+        buf = [];
+      }
+      sec.blocks.forEach(function (block, bi) {
+        var extra = blockNote(si, bi);
+        var kind = block.kind === "mantra" ? "mantra" : block.kind === "note" ? "aside" : block.kind === "verse" ? "verse" : "prose";
+        var item = {
+          kind: kind,
+          text: J.field(block.text),
+          gloss: extra.gloss ? J.field(extra.gloss) : "",
+          comment: extra.comment ? J.field(extra.comment) : "",
+          by: extra.by ? J.field(extra.by) : ""
+        };
+        if (kind === "verse") {
+          if (buf.length && buf[0].kind !== "verse") flush();
+          buf.push(item);
+          if (buf.length === 4 || item.gloss || item.comment) flush();
+          return;
+        }
+        if (buf.length && buf[0].kind === "verse") flush();
+        buf.push(item);
+        var joined = buf.reduce(function (n, b) { return n + b.text.length; }, 0);
+        if (item.gloss || item.comment || joined > 92 || kind !== "prose") flush();
+      });
+      flush();
+      var secNote = notes[si] || {};
+      if (showComment && secNote.comment && out.length) {
+        var last = out[out.length - 1];
+        if (!last.comment) {
+          last.comment = J.field(secNote.comment);
+          last.by = secNote.by ? J.field(secNote.by) : "";
+        }
+      }
+    });
+    return out.length ? out : [{ kind: "prose", text: "", gloss: "", comment: "", by: "" }];
+  }
+
+  function piece(unit) {
+    if (unit.kind === "head") return '<h2 class="piece head">' + J.esc(unit.text) + "</h2>";
+    var html = '<p class="piece orig ' + unit.kind + '">' + J.esc(unit.text) + "</p>";
+    if (unit.gloss) html += '<p class="piece gloss">' + J.esc(unit.gloss) + "</p>";
+    if (unit.comment) {
+      html += '<p class="piece cmt">' + (unit.by ? '<span class="who">' + J.esc(unit.by) + "</span>" : "") + J.esc(unit.comment) + "</p>";
     }
-    return out.length ? out : [[]];
+    return html;
+  }
+
+  function paginate(list, width, height) {
+    var box = document.getElementById("measure");
+    box.style.width = width + "px";
+    box.innerHTML = list.map(function (unit) {
+      return '<div class="unit">' + piece(unit) + "</div>";
+    }).join("");
+    var nodes = box.children;
+    var pagesOut = [];
+    var current = [];
+    var used = 0;
+    for (var i = 0; i < list.length; i++) {
+      var h = nodes[i].offsetHeight;
+      var withNext = 0;
+      if (list[i].kind === "head" && nodes[i + 1]) withNext = nodes[i + 1].offsetHeight;
+      if (current.length && used + h + withNext > height) {
+        pagesOut.push(current);
+        current = [];
+        used = 0;
+      }
+      current.push(piece(list[i]));
+      used += h;
+    }
+    if (current.length) pagesOut.push(current);
+    box.innerHTML = "";
+    return pagesOut.length ? pagesOut : [[""]];
   }
 
   function pageChars(page) {
-    var n = 0;
-    page.forEach(function (col) {
-      col.forEach(function (run) { n += Array.from(run.text).length; });
-    });
-    return n;
+    return page.join("").length;
   }
 
   function charsBefore(index) {
@@ -146,66 +136,55 @@
     return n;
   }
 
-  function leaf(columns, num) {
-    if (!columns || !columns.length) return "";
-    var notes = [];
-    columns.forEach(function (col) {
-      col.forEach(function (run) {
-        if (run.note && notes.indexOf(run.note) === -1) notes.push(run.note);
-      });
-    });
-    var meipi = (J.notesOn() && J.hasNotes(book))
-      ? '<div class="meipi">' + J.esc(notes.join("　")) + "</div>"
-      : "";
-    var cols = columns.map(function (col) {
-      var spans = col.map(function (run) {
-        return '<span class="k-' + run.kind + '">' + J.esc(run.text) + "</span>";
-      }).join("");
-      return '<div class="col">' + spans + "</div>";
-    }).join("");
+  function leaf(parts, num) {
+    if (!parts) return "";
     return (
-      '<div class="ban">' +
-        '<span class="ban-name">' + J.esc(J.field(book.label)) + "</span>" +
-        '<svg class="tail" viewBox="0 0 20 28" aria-hidden="true"><path d="M10 1 L19 12 L10 9 L1 12 Z"/><path class="tail-red" d="M10 13 L19 24 L10 21 L1 24 Z"/></svg>' +
-        '<span class="ban-page">' + J.zhNum(num) + "</span>" +
-      "</div>" +
-      '<div class="frame">' +
-        '<header class="tian">' +
-          '<div class="run trans">' + J.esc(J.field(book.translator)) + "</div>" +
-          '<div class="run title">' + J.esc(J.field(book.title)) + "</div>" +
-        "</header>" +
-        meipi +
-        '<div class="text">' + cols + "</div>" +
-      "</div>"
+      '<header class="tian">' +
+        '<div class="run title">' + J.esc(J.field(book.title)) + "</div>" +
+        '<div class="run trans">' + J.esc(J.field(book.translator)) + "</div>" +
+      "</header>" +
+      '<div class="body">' + parts.join("") + "</div>" +
+      '<footer class="foot"><span>' + J.esc(J.field(book.label)) + "</span><span>" + J.zhNum(num) + "</span></footer>"
     );
   }
 
   function shell() {
     single = window.matchMedia("(max-width: 860px)").matches;
-    var meipiH = J.notesOn() && J.hasNotes(book) ? 118 : 0;
     stage.innerHTML =
-      '<div class="spread" id="spread" style="--tian:28px;--meipi:' + meipiH + 'px">' +
-        '<article class="page pg-r" id="page-r"><div class="ban"></div><div class="frame"><header class="tian"></header><div class="meipi"></div><div class="text"></div></div></article>' +
-        (single ? "" : '<div class="gutter" aria-hidden="true"><i></i></div><article class="page pg-l" id="page-l"></article>') +
+      '<div class="spread" id="spread">' +
+        '<article class="page pg-l" id="page-l"><div class="frame"><header class="tian"></header><div class="body"></div></div></article>' +
+        (single ? "" : '<div class="gutter" aria-hidden="true"><i></i></div><article class="page pg-r" id="page-r"></article>') +
       "</div>" +
-      '<button type="button" class="turn next" id="next" aria-label="下一紙">〈</button>' +
-      '<button type="button" class="turn prev" id="prev" aria-label="上一紙">〉</button>';
-    stage.querySelector("#next").addEventListener("click", function (e) { e.stopPropagation(); go(1); });
-    stage.querySelector("#prev").addEventListener("click", function (e) { e.stopPropagation(); go(-1); });
-    var spread = stage.querySelector("#spread");
-    spread.addEventListener("click", function (e) {
-      if (e.target.closest("a, button")) return;
-      if (String(window.getSelection && window.getSelection())) return;
-      var box = spread.getBoundingClientRect();
-      go(e.clientX < box.left + box.width / 2 ? 1 : -1);
-    });
+      '<div class="turns">' +
+        '<button type="button" id="prev" aria-label="上一页">上一页</button>' +
+        '<button type="button" id="next" aria-label="下一页">下一页</button>' +
+      "</div>" +
+      '<div id="measure" class="measure"></div>';
+    document.getElementById("next").addEventListener("click", function (e) { e.stopPropagation(); go(1); });
+    document.getElementById("prev").addEventListener("click", function (e) { e.stopPropagation(); go(-1); });
+    var left = document.getElementById("page-l");
+    var right = document.getElementById("page-r");
+    if (right) {
+      right.addEventListener("click", function (e) {
+        if (e.target.closest("a, button")) return;
+        if (String(window.getSelection && window.getSelection())) return;
+        go(1);
+      });
+    }
+    if (left && !single) {
+      left.addEventListener("click", function (e) {
+        if (e.target.closest("a, button")) return;
+        if (String(window.getSelection && window.getSelection())) return;
+        go(-1);
+      });
+    }
     var touchX = 0;
-    spread.addEventListener("touchstart", function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
-    spread.addEventListener("touchend", function (e) {
+    stage.addEventListener("touchstart", function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
+    stage.addEventListener("touchend", function (e) {
       var dx = e.changedTouches[0].clientX - touchX;
       if (Math.abs(dx) > 48) go(dx < 0 ? 1 : -1);
     }, { passive: true });
-    return stage.querySelector(".pg-r .text");
+    return document.querySelector("#page-l .body");
   }
 
   function step() {
@@ -220,35 +199,36 @@
   }
 
   function paint() {
-    var right = document.getElementById("page-r");
     var left = document.getElementById("page-l");
-    right.classList.remove("blank");
-    right.innerHTML = leaf(pages[view], view + 1);
-    if (left) {
+    var right = document.getElementById("page-r");
+    left.classList.remove("blank");
+    left.innerHTML = '<div class="frame">' + leaf(pages[view], view + 1) + "</div>";
+    if (right) {
       var next = pages[view + 1];
       if (next && next.length) {
-        left.classList.remove("blank");
-        left.innerHTML = leaf(next, view + 2);
+        right.classList.remove("blank");
+        right.innerHTML = '<div class="frame">' + leaf(next, view + 2) + "</div>";
       } else {
-        left.classList.add("blank");
-        left.innerHTML = "";
+        right.classList.add("blank");
+        right.innerHTML = "";
       }
     }
     var atStart = view <= 0;
     var atEnd = view >= maxView();
     document.getElementById("prev").disabled = atStart;
     document.getElementById("next").disabled = atEnd;
-    document.getElementById("prev").style.visibility = atStart ? "hidden" : "";
-    document.getElementById("next").style.visibility = atEnd ? "hidden" : "";
   }
 
   function layout(keep) {
     var keepChars = keep ? charsBefore(view) : null;
     var probe = shell();
-    var colHeight = probe.clientHeight - 6;
-    var cols = Math.max(4, Math.floor(probe.clientWidth / PITCH));
-    if (colHeight < 80) return;
-    pages = paginate(flatten(), colHeight, cols);
+    var style = window.getComputedStyle(probe);
+    var padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    var padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    var height = probe.clientHeight - padY - 12;
+    var width = probe.clientWidth - padX;
+    if (height < 80 || width < 80) return;
+    pages = paginate(units(), width, height);
     var s = step();
     if (keepChars == null) {
       var stored = Number(sessionStorage.getItem(posKey) || 0);
@@ -271,15 +251,13 @@
 
   function go(dir) {
     if (busy) return;
-    var next = view + dir * step();
-    next = Math.max(0, Math.min(next, maxView()));
+    var next = Math.max(0, Math.min(view + dir * step(), maxView()));
     if (next === view) return;
     busy = true;
     var spread = document.getElementById("spread");
     spread.classList.add(dir > 0 ? "to-next" : "to-prev");
     window.setTimeout(function () {
       view = next;
-      anchor = charsBefore(view);
       sessionStorage.setItem(posKey, String(view));
       paint();
       spread.classList.remove("to-next", "to-prev");
@@ -296,32 +274,34 @@
     if (barLinks[0]) barLinks[0].textContent = J.field(window.LIBRARY.name);
     if (barLinks[1]) barLinks[1].textContent = traditional ? "來源" : "来源";
     langBtn.textContent = traditional ? "简" : "繁";
-    if (J.hasNotes(book)) {
-      noteBtn.hidden = false;
-      noteBtn.classList.toggle("on", J.notesOn());
-      noteBtn.textContent = traditional ? "眉批" : "眉批";
-    } else {
-      noteBtn.hidden = true;
-    }
+    glossBtn.classList.toggle("on", J.glossOn());
+    noteBtn.classList.toggle("on", J.commentOn());
+    glossBtn.textContent = traditional ? "譯" : "译";
+    noteBtn.textContent = traditional ? "注" : "注";
+  }
+
+  function relayout() {
+    anchor = charsBefore(view);
+    syncChrome();
+    layout(true);
   }
 
   langBtn.addEventListener("click", function () {
-    anchor = charsBefore(view);
     J.setLang(J.lang() === "t" ? "s" : "t");
-    syncChrome();
-    layout(true);
+    relayout();
   });
-
+  glossBtn.addEventListener("click", function () {
+    J.setGloss(!J.glossOn());
+    relayout();
+  });
   noteBtn.addEventListener("click", function () {
-    anchor = charsBefore(view);
-    J.setNotes(!J.notesOn());
-    syncChrome();
-    layout(true);
+    J.setComment(!J.commentOn());
+    relayout();
   });
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "ArrowLeft") { e.preventDefault(); go(1); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); go(-1); }
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(-1); }
     else if (e.key === "Home") { e.preventDefault(); go(-999); }
     else if (e.key === "End") { e.preventDefault(); go(999); }
   });
@@ -332,9 +312,6 @@
     resizeTimer = window.setTimeout(function () { layout(true); }, 120);
   });
 
-  var stored = Number(sessionStorage.getItem(posKey) || 0);
-  view = Number.isFinite(stored) ? stored : 0;
-  anchor = 0;
   syncChrome();
   layout(false);
   if (document.fonts && document.fonts.ready) {
