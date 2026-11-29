@@ -5,7 +5,7 @@
   var ink = document.getElementById("ink");
   var countEl = document.getElementById("count");
   var hint = document.getElementById("hint");
-  var sheet = document.querySelector(".sheet");
+  var sheet = document.querySelector(".side");
   var reshuffle = document.getElementById("reshuffle");
   var langBtn = document.getElementById("lang");
   var back = document.querySelector(".back");
@@ -20,7 +20,7 @@
       heart: "心經",
       diamond: "金剛經",
       again: "換一段",
-      hint: "楷書。淡的是拓印，敲對的字才顯出來。",
+      hint: "楷書，由右向左。淡的是拓印，敲對的字才顯出來。",
       done: "這一遍齊了。",
       pen: "把字敲下來",
       seen: "已現"
@@ -32,7 +32,7 @@
       heart: "心经",
       diamond: "金刚经",
       again: "换一段",
-      hint: "楷书。淡的是拓印，敲对的字才显出来。",
+      hint: "楷书，由右向左。淡的是拓印，敲对的字才显出来。",
       done: "这一遍齐了。",
       pen: "把字敲下来",
       seen: "已现"
@@ -113,16 +113,45 @@
     draw();
   }
 
+  var rowsUsed = 16;
+
+  function fit() {
+    var leaf = document.getElementById("leaf");
+    var box = leaf.getBoundingClientRect();
+    var n = passage.length || 1;
+    var w = Math.max(48, box.width - 28);
+    var h = Math.max(48, box.height - 28);
+    var bestRows = 16;
+    var best = Infinity;
+    var r;
+    for (r = 8; r <= 40; r++) {
+      var cols = Math.ceil(n / r);
+      var cw = w / cols;
+      var ch = h / r;
+      if (cw < 16 || ch < 16) continue;
+      var score = Math.abs(cw - ch);
+      if (score < best) {
+        best = score;
+        bestRows = r;
+      }
+    }
+    if (best === Infinity) bestRows = Math.min(40, n);
+    rowsUsed = bestRows;
+    grid.style.gridTemplateRows = "repeat(" + bestRows + ", minmax(0, 1fr))";
+    var colsUsed = Math.ceil(n / bestRows);
+    var cell = Math.min(w / colsUsed, h / bestRows);
+    grid.style.setProperty("--cell", Math.floor(cell) + "px");
+  }
+
   function wash(index) {
-    var cols = window.matchMedia("(max-width: 720px)").matches ? 8 : 13;
-    var row = Math.floor(index / cols);
-    var rows = Math.max(1, Math.ceil(passage.length / cols) - 1);
-    var fade = rows ? row / rows : 0;
-    return (0.38 - fade * 0.24).toFixed(3);
+    var row = index % rowsUsed;
+    var fade = rowsUsed > 1 ? row / (rowsUsed - 1) : 0;
+    return (0.55 - fade * 0.32).toFixed(3);
   }
 
   function draw() {
     applyChrome();
+    fit();
     var html = "";
     var i;
     for (i = 0; i < passage.length; i++) {
@@ -138,8 +167,6 @@
     sheet.classList.toggle("done", done);
     hint.textContent = done ? word.done : word.hint;
     countEl.textContent = word.seen + " " + (J.zhNum ? J.zhNum(cursor) : cursor) + " / " + (J.zhNum ? J.zhNum(passage.length) : passage.length);
-    var current = grid.querySelector(".now");
-    if (current) current.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   function miss() {
@@ -194,10 +221,11 @@
     load(bookId, true);
     ink.focus();
   });
-  document.querySelector(".sheet").addEventListener("pointerdown", function (event) {
-    if (event.target.closest("button")) return;
+  document.getElementById("leaf").addEventListener("pointerdown", function () {
     ink.focus();
   });
+  window.addEventListener("resize", fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.getElementById("leaf"));
 
   var query = new URLSearchParams(location.search).get("book");
   load(query === "diamond" ? "diamond" : "heart");
