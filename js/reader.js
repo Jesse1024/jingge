@@ -317,9 +317,12 @@
     document.documentElement.lang = traditional ? "zh-Hant" : "zh-Hans";
     document.title = J.field(book.label) + " · " + J.field(window.LIBRARY.name);
     titleEl.textContent = J.field(book.label);
-    var barLinks = document.querySelectorAll(".bar a");
-    if (barLinks[0]) barLinks[0].textContent = J.field(window.LIBRARY.name);
-    if (barLinks[1]) barLinks[1].textContent = traditional ? "來源" : "来源";
+    var homeLink = document.querySelector(".bar a[href='index.html']");
+    if (homeLink) homeLink.textContent = J.field(window.LIBRARY.name);
+    var sourceLink = document.getElementById("source-link");
+    if (sourceLink) sourceLink.textContent = traditional ? "來源" : "来源";
+    var fishLink = document.getElementById("fish-link");
+    if (fishLink) fishLink.textContent = traditional ? "敲木魚" : "敲木鱼";
     langBtn.textContent = traditional ? "简" : "繁";
     glossBtn.classList.toggle("on", J.glossOn());
     noteBtn.classList.toggle("on", J.commentOn());
