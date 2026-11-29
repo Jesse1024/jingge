@@ -11,6 +11,8 @@
     nameEl.textContent = J.field(window.LIBRARY.name);
     var fishLink = document.getElementById("fish-link");
     if (fishLink) fishLink.textContent = traditional ? "木魚" : "木鱼";
+    var copyLink = document.getElementById("copy-link");
+    if (copyLink) copyLink.textContent = traditional ? "抄經" : "抄经";
     var srcLink = document.querySelector(".mark a.quiet[href='colophon.html']");
     if (srcLink) srcLink.textContent = traditional ? "來源" : "来源";
     var n = window.LIBRARY.books.length;

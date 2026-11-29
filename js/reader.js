@@ -323,6 +323,12 @@
     if (sourceLink) sourceLink.textContent = traditional ? "來源" : "来源";
     var fishLink = document.getElementById("fish-link");
     if (fishLink) fishLink.textContent = traditional ? "敲木魚" : "敲木鱼";
+    var copyLink = document.getElementById("copy-link");
+    if (copyLink) {
+      copyLink.textContent = traditional ? "抄經" : "抄经";
+      var which = book.id === "diamond" ? "diamond" : "heart";
+      copyLink.href = "copy.html?book=" + which;
+    }
     langBtn.textContent = traditional ? "简" : "繁";
     glossBtn.classList.toggle("on", J.glossOn());
     noteBtn.classList.toggle("on", J.commentOn());

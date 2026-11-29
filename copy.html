@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>抄經 · 經閣</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  <link rel="stylesheet" href="css/copy.css?v=9">
+</head>
+<body>
+  <a class="back" href="index.html">經閣</a>
+  <button type="button" id="lang" class="lang">简</button>
+  <main class="desk">
+    <div class="sheet">
+      <header class="margin">
+        <div class="choices" role="group" aria-label="抄哪一部">
+          <button type="button" id="pick-heart" data-book="heart" aria-pressed="true">心經</button>
+          <button type="button" id="pick-diamond" data-book="diamond">金剛經</button>
+        </div>
+        <button type="button" id="reshuffle" hidden>換一段</button>
+        <p id="count">〇</p>
+      </header>
+      <div class="grid" id="grid" aria-live="polite"></div>
+      <p class="hint" id="hint">楷書。淡的是拓印，敲對的字才顯出來。</p>
+      <label class="pen">
+        <input id="ink" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="把字敲下來">
+      </label>
+    </div>
+  </main>
+  <script src="data/library.js?v=9"></script>
+  <script src="js/common.js?v=9"></script>
+  <script src="js/copy.js?v=9"></script>
+</body>
+</html>

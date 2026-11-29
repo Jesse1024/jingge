@@ -222,7 +222,7 @@ button, a { font-family: inherit; }
   display: flex;
   align-items: baseline;
   gap: 22px;
-  padding: 16px 118px 8px 26px;
+  padding: 16px 210px 8px 26px;
   color: #eadcc4;
   letter-spacing: 0.14em;
   opacity: 0.42;
@@ -267,6 +267,21 @@ button, a { font-family: inherit; }
 }
 
 .to-fish:hover { color: #fff6e8; }
+
+.to-copy {
+  position: fixed;
+  z-index: 6;
+  top: 14px;
+  right: 118px;
+  color: #f6efe2;
+  text-decoration: none;
+  letter-spacing: 0.22em;
+  font-size: 15px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(232, 206, 164, 0.7);
+}
+
+.to-copy:hover { color: #fff6e8; }
 
 .stage {
   min-height: 100vh;
@@ -759,11 +774,15 @@ button, a { font-family: inherit; }
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 14px;
-    padding: calc(8px + env(safe-area-inset-top)) 96px 6px 14px;
+    padding: calc(8px + env(safe-area-inset-top)) 168px 6px 14px;
   }
   .to-fish {
     top: calc(10px + env(safe-area-inset-top));
     right: 12px;
+  }
+  .to-copy {
+    top: calc(10px + env(safe-area-inset-top));
+    right: 92px;
   }
   .bar h1 {
     order: -1;
