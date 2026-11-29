@@ -333,24 +333,34 @@
     return sel.toString().replace(/[ \t\u3000]+/g, "").replace(/\n+/g, "\n").trim();
   }
 
+  function narrow() {
+    return window.matchMedia("(max-width: 860px)").matches;
+  }
+
   function placeExcerpt() {
-    var sel = window.getSelection();
     if (!document.getElementById("card-sheet").hidden) {
       excerptBtn.hidden = true;
       return;
     }
+    var sel = window.getSelection();
     picked = pageSelection();
-    if (!picked || !sel.rangeCount) {
-      excerptBtn.hidden = true;
-      return;
-    }
-    var rect = sel.getRangeAt(0).getBoundingClientRect();
-    if (!rect || (!rect.width && !rect.height)) {
+    if (!picked) {
       excerptBtn.hidden = true;
       return;
     }
     excerptBtn.hidden = false;
     excerptBtn.textContent = J.lang() === "t" ? "做成書籤" : "做成书签";
+    if (narrow()) return;
+    var rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
+    excerptBtn.style.bottom = "auto";
+    excerptBtn.style.transform = "none";
+    if (!rect || (!rect.width && !rect.height)) {
+      excerptBtn.style.top = "auto";
+      excerptBtn.style.bottom = "28px";
+      excerptBtn.style.left = "50%";
+      excerptBtn.style.transform = "translateX(-50%)";
+      return;
+    }
     var top = rect.top - 46;
     if (top < 58) top = Math.min(window.innerHeight - 48, rect.bottom + 8);
     var left = rect.left + Math.min(rect.width, 160) / 2 - 52;
@@ -358,14 +368,18 @@
     excerptBtn.style.left = Math.max(10, Math.min(window.innerWidth - 118, left)) + "px";
   }
 
-  document.addEventListener("selectionchange", function () {
-    window.setTimeout(placeExcerpt, 0);
-  });
-  excerptBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
-  excerptBtn.addEventListener("click", function () {
+  var openedAt = 0;
+  function openExcerpt(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (Date.now() - openedAt < 600) return;
     if (!picked) picked = pageSelection();
     if (!picked) return;
+    openedAt = Date.now();
     excerptBtn.hidden = true;
+    if (window.getSelection) window.getSelection().removeAllRanges();
     window.JinggeCards.open({
       text: picked,
       title: J.field(book.title),
@@ -373,7 +387,19 @@
       label: J.field(book.label),
       seal: J.field(book.seal)
     });
+  }
+
+  var selTimer = 0;
+  document.addEventListener("selectionchange", function () {
+    window.clearTimeout(selTimer);
+    selTimer = window.setTimeout(placeExcerpt, 80);
   });
+  document.addEventListener("touchend", function () {
+    window.setTimeout(placeExcerpt, 320);
+  }, { passive: true });
+  excerptBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
+  excerptBtn.addEventListener("pointerup", openExcerpt);
+  excerptBtn.addEventListener("click", openExcerpt);
 
   syncChrome();
   layout(false);

@@ -24,7 +24,7 @@
         close: "關閉",
         long: "這段比較長，字會縮小，仍然可以保存。",
         desk: "會下載一張圖片到這台電腦。",
-        phone: "手機會打開系統分享。請點「儲存影像」或「儲存到相簿」。網頁不能自己寫進相簿，需要你確認一次。若沒有這個選項，圖片會先下載，再從檔案裡存進相簿。",
+        phone: "保存時打開系統分享，點「儲存影像」放進相簿。網頁不能直接寫入相簿。",
         saved: "已開始下載。",
         shared: "請在選單裡選擇儲存到相簿。"
       };
@@ -35,7 +35,7 @@
       close: "关闭",
       long: "这段比较长，字会缩小，仍然可以保存。",
       desk: "会下载一张图片到这台电脑。",
-      phone: "手机会打开系统分享。请点「存储图像」或「保存到相册」。网页不能自己写入相册，需要你确认一次。若没有这个选项，图片会先下载，再从文件里存进相册。",
+        phone: "保存时打开系统分享，点「存储图像」放进相册。网页不能直接写入相册。",
       saved: "已开始下载。",
       shared: "请在菜单里选择保存到相册。"
     };
@@ -54,10 +54,14 @@
     };
   }
 
-  function wrap(ctx, text, maxWidth) {
+  function wrap(ctx, text, maxWidth, size) {
     var lines = [];
     var line = "";
-    var source = String(text || "").slice(0, 420);
+    var unit = unitWidth(ctx, size);
+    var source = String(text || "").slice(0, 360);
+    function widthOf(value) {
+      return Math.max(ctx.measureText(value).width, value.length * unit);
+    }
     for (var i = 0; i < source.length; i++) {
       var ch = source[i];
       if (ch === "\n") {
@@ -66,7 +70,7 @@
         continue;
       }
       var test = line + ch;
-      if (line && ctx.measureText(test).width > maxWidth) {
+      if (line && widthOf(test) > maxWidth) {
         lines.push(line);
         line = ch;
       } else {
@@ -80,14 +84,27 @@
   function fit(ctx, text, maxWidth, maxHeight, start, min) {
     var size = start;
     var lines = [];
-    var leading = 1.55;
-    while (size >= min) {
+    var leading = 1.62;
+    var guard = 0;
+    while (size >= min && guard < 40) {
+      guard += 1;
       ctx.font = size + 'px "LXGW WenKai", "Songti SC", "SimSun", serif';
-      lines = wrap(ctx, text, maxWidth);
-      if (lines.length * size * leading <= maxHeight) break;
+      lines = wrap(ctx, text, maxWidth, size);
+      if (lines.length * size * leading <= maxHeight) {
+        return { size: size, lines: lines, leading: leading };
+      }
       size -= 2;
     }
-    return { size: size, lines: lines, leading: leading };
+    ctx.font = min + 'px "LXGW WenKai", "Songti SC", "SimSun", serif';
+    lines = wrap(ctx, text, maxWidth, min);
+    var maxLines = Math.max(1, Math.floor(maxHeight / (min * leading)));
+    var clipped = lines.length > maxLines;
+    lines = lines.slice(0, maxLines);
+    if (clipped && lines.length) {
+      var last = lines[lines.length - 1].replace(/[，。、；：]?$/, "");
+      lines[lines.length - 1] = clipLine(ctx, last + "…", maxWidth);
+    }
+    return { size: min, lines: lines, leading: leading };
   }
 
   function grain(ctx, w, h, color, seed, count) {
@@ -100,18 +117,32 @@
     ctx.globalAlpha = 1;
   }
 
-  function seal(ctx, x, y, size, ch, color) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(2, size * 0.055);
-    ctx.strokeRect(-size / 2, -size / 2, size, size);
-    ctx.fillStyle = color;
-    ctx.font = Math.round(size * 0.58) + 'px "LXGW WenKai", "Songti SC", serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(ch || "經", 0, size * 0.02);
-    ctx.restore();
+  function sealChar(raw) {
+    var text = String(raw || "").replace(/\s/g, "");
+    var one = {
+      "四十二": "章",
+      "金刚": "金",
+      "金剛": "金",
+      "弥陀": "弥",
+      "彌陀": "彌",
+      "普门": "观",
+      "普門": "觀"
+    };
+    if (one[text]) return one[text];
+    return text.slice(0, 1) || "经";
+  }
+
+  function unitWidth(ctx, size) {
+    var width = ctx.measureText("国").width;
+    if (!(width > size * 0.6)) return size;
+    return width;
+  }
+
+  function clipLine(ctx, text, maxWidth) {
+    if (ctx.measureText(text).width <= maxWidth) return text;
+    var cut = text;
+    while (cut.length > 1 && ctx.measureText(cut + "…").width > maxWidth) cut = cut.slice(0, -1);
+    return cut + "…";
   }
 
   function draw(canvas, id, data) {
@@ -146,26 +177,29 @@
       grain(ctx, w, h, "rgba(90,55,24,0.85)", id === "zhu" ? 7 : 3, Math.floor(w * h / 900));
     }
 
-    var boxX = 120 * s;
-    var boxW = w - 210 * s;
-    var boxTop = 150 * s;
-    var boxH = h - 340 * s;
+    var margin = (id === "zhu" ? 108 : id === "qing" ? 128 : 96) * s;
+    var footerH = 150 * s;
+    var boxX = margin;
+    var boxW = w - margin * 2;
+    var boxTop = (id === "zhu" ? 132 : 120) * s;
+    var boxH = h - boxTop - footerH - 36 * s;
     if (id === "zhu") {
       ctx.strokeStyle = "rgba(48,28,14,0.82)";
       ctx.lineWidth = 3 * s;
-      ctx.strokeRect(54 * s, 54 * s, w - 108 * s, h - 108 * s);
+      ctx.strokeRect(48 * s, 48 * s, w - 96 * s, h - 96 * s);
       ctx.lineWidth = 1 * s;
-      ctx.strokeRect(68 * s, 68 * s, w - 136 * s, h - 136 * s);
-      boxTop = 180 * s;
-    }
-    if (id === "qing") {
-      boxX = 150 * s;
-      boxW = w - 230 * s;
+      ctx.strokeRect(62 * s, 62 * s, w - 124 * s, h - 124 * s);
     }
 
+    var mark = sealChar(data.seal);
+    var sealSize = 72 * s;
+    var sealX = w - margin - sealSize / 2;
+    var sealY = h - 78 * s - sealSize / 2;
+    var creditW = sealX - sealSize / 2 - 28 * s - boxX;
+
     var len = String(data.text || "").length;
-    var startPx = len < 20 ? 68 : len < 48 ? 58 : 46;
-    var fitted = fit(ctx, data.text, boxW, boxH, Math.round(startPx * s), Math.round(26 * s));
+    var startPx = len < 20 ? 60 : len < 48 ? 50 : 40;
+    var fitted = fit(ctx, data.text, boxW, boxH, Math.round(startPx * s), Math.round(22 * s));
     ctx.fillStyle = ink;
     ctx.font = fitted.size + 'px "LXGW WenKai", "Songti SC", "SimSun", serif';
     ctx.textAlign = "left";
@@ -173,33 +207,43 @@
     var lineH = fitted.size * fitted.leading;
     var blockH = fitted.lines.length * lineH;
     var y = boxTop + Math.max(0, (boxH - blockH) / 2);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(boxX, boxTop, boxW, boxH);
+    ctx.clip();
     fitted.lines.forEach(function (line) {
       ctx.fillText(line, boxX, y);
       y += lineH;
     });
+    ctx.restore();
 
+    var creditSize = Math.round(26 * s);
+    var subSize = Math.round(20 * s);
     ctx.textAlign = "left";
+    ctx.textBaseline = "top";
     ctx.fillStyle = id === "zhu" ? cinnabar : tea;
-    ctx.font = Math.round(28 * s) + 'px "LXGW WenKai", "Songti SC", serif';
-    var source = data.label || data.title || "";
-    ctx.fillText(source, 120 * s, h - 150 * s);
+    ctx.font = creditSize + 'px "LXGW WenKai", "Songti SC", serif';
+    ctx.fillText(clipLine(ctx, data.label || data.title || "", creditW), boxX, h - 128 * s);
     ctx.fillStyle = tea;
-    ctx.font = Math.round(22 * s) + 'px "LXGW WenKai", "Songti SC", serif';
-    var sub = data.translator || "";
-    if (sub) ctx.fillText(sub, 120 * s, h - 108 * s);
-
-    if (id === "qing") {
-      ctx.save();
-      ctx.translate(58 * s, 150 * s);
-      ctx.fillStyle = pale;
-      ctx.font = Math.round(26 * s) + 'px "LXGW WenKai", serif';
-      ctx.textAlign = "center";
-      String(data.label || "").split("").forEach(function (ch, i) {
-        ctx.fillText(ch, 0, i * 34 * s);
-      });
-      ctx.restore();
+    ctx.font = subSize + 'px "LXGW WenKai", "Songti SC", serif';
+    if (data.translator) {
+      ctx.fillText(clipLine(ctx, data.translator, creditW), boxX, h - 90 * s);
     }
-    seal(ctx, w - 150 * s, h - 150 * s, 92 * s, data.seal, cinnabar);
+    seal(ctx, sealX, sealY, sealSize, mark, cinnabar);
+  }
+
+  function seal(ctx, x, y, size, ch, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, size * 0.045);
+    ctx.strokeRect(-size / 2, -size / 2, size, size);
+    ctx.fillStyle = color;
+    ctx.font = Math.round(size * 0.46) + 'px "LXGW WenKai", "Songti SC", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(ch, 0, size * 0.02);
+    ctx.restore();
   }
 
   function syncCopy() {
