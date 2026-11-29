@@ -21,7 +21,13 @@
     <div class="progress-track" aria-hidden="true"><i id="progress-fill"></i></div>
     <span id="progress-label"></span>
   </div>
-  <button type="button" id="excerpt" hidden>做成书签</button>
+  <div id="pick" class="pick" hidden>
+    <p id="pick-note"></p>
+    <div class="pick-actions">
+      <button type="button" id="pick-cancel">取消</button>
+      <button type="button" id="pick-make">做成书签</button>
+    </div>
+  </div>
   <div class="card-sheet" id="card-sheet" hidden>
     <div class="card-panel" role="dialog" aria-modal="true" aria-labelledby="card-title">
       <header class="card-bar">

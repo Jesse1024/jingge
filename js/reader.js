@@ -20,6 +20,9 @@
   var single = false;
   var anchor = 0;
   var busy = false;
+  var flowText = "";
+  var parts = [];
+  var savedPlain = "";
 
   function blockNote(si, bi) {
     var sec = notes[si] || {};
@@ -86,15 +89,42 @@
         }
       }
     });
-    return out.length ? out : [{ kind: "prose", text: "", gloss: "", comment: "", by: "" }];
+    var list = out.length ? out : [{ kind: "prose", text: "", gloss: "", comment: "", by: "" }];
+    stamp(list);
+    return list;
+  }
+
+  function stamp(list) {
+    flowText = "";
+    list.forEach(function (unit, i) {
+      if (i) flowText += "\n";
+      unit.at = flowText.length;
+      flowText += unit.text || "";
+      unit.glossAt = -1;
+      unit.cmtAt = -1;
+      if (unit.gloss) {
+        flowText += "\n";
+        unit.glossAt = flowText.length;
+        flowText += unit.gloss;
+      }
+      if (unit.comment) {
+        flowText += "\n";
+        unit.cmtAt = flowText.length;
+        flowText += (unit.by || "") + unit.comment;
+      }
+    });
+  }
+
+  function atAttr(n) {
+    return ' data-at="' + n + '"';
   }
 
   function piece(unit) {
-    if (unit.kind === "head") return '<h2 class="piece head">' + J.esc(unit.text) + "</h2>";
-    var html = '<p class="piece orig ' + unit.kind + '">' + J.esc(unit.text) + "</p>";
-    if (unit.gloss) html += '<p class="piece gloss">' + J.esc(unit.gloss) + "</p>";
+    if (unit.kind === "head") return '<h2 class="piece head"' + atAttr(unit.at) + ">" + J.esc(unit.text) + "</h2>";
+    var html = '<p class="piece orig ' + unit.kind + '"' + atAttr(unit.at) + ">" + J.esc(unit.text) + "</p>";
+    if (unit.gloss) html += '<p class="piece gloss"' + atAttr(unit.glossAt) + ">" + J.esc(unit.gloss) + "</p>";
     if (unit.comment) {
-      html += '<p class="piece cmt">' + (unit.by ? '<span class="who">' + J.esc(unit.by) + "</span>" : "") + J.esc(unit.comment) + "</p>";
+      html += '<p class="piece cmt"' + atAttr(unit.cmtAt) + ">" + (unit.by ? '<span class="who">' + J.esc(unit.by) + "</span>" : "") + J.esc(unit.comment) + "</p>";
     }
     return html;
   }
@@ -164,26 +194,28 @@
     document.getElementById("prev").addEventListener("click", function (e) { e.stopPropagation(); go(-1); });
     var left = document.getElementById("page-l");
     var right = document.getElementById("page-r");
-    if (right) {
-      right.addEventListener("click", function (e) {
+    function armClick(page, dir) {
+      var origin = null;
+      page.addEventListener("pointerdown", function (e) {
+        origin = { x: e.clientX, y: e.clientY };
+      });
+      page.addEventListener("click", function (e) {
         if (e.target.closest("a, button")) return;
+        if (parts.length || savedPlain) return;
         if (String(window.getSelection && window.getSelection())) return;
-        go(1);
+        if (origin && (Math.abs(e.clientX - origin.x) > 5 || Math.abs(e.clientY - origin.y) > 5)) return;
+        go(dir);
       });
     }
-    if (left && !single) {
-      left.addEventListener("click", function (e) {
-        if (e.target.closest("a, button")) return;
-        if (String(window.getSelection && window.getSelection())) return;
-        go(-1);
-      });
-    }
+    if (right) armClick(right, 1);
+    if (left && !single) armClick(left, -1);
     var touchX = 0;
     stage.addEventListener("touchstart", function (e) { touchX = e.changedTouches[0].clientX; }, { passive: true });
     stage.addEventListener("touchend", function (e) {
-      if (String(window.getSelection && window.getSelection())) return;
       var dx = e.changedTouches[0].clientX - touchX;
-      if (Math.abs(dx) > 48) go(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) < 48) return;
+      commitLive();
+      go(dx < 0 ? 1 : -1);
     }, { passive: true });
     return document.querySelector("#page-l .body");
   }
@@ -224,11 +256,13 @@
     var label = document.getElementById("progress-label");
     if (fill) fill.style.width = Math.round(ratio * 1000) / 10 + "%";
     if (label) label.textContent = seen + " / " + pages.length;
-    var excerpt = document.getElementById("excerpt");
-    if (excerpt) excerpt.hidden = true;
+    refreshPick();
   }
 
   function layout(keep) {
+    var carried = quoteNow();
+    parts = [];
+    savedPlain = carried;
     var keepChars = keep ? charsBefore(view) : null;
     var probe = shell();
     var style = window.getComputedStyle(probe);
@@ -259,8 +293,12 @@
   }
 
   function go(dir) {
+    var continuing = !!(rangeOffsets() || parts.length || savedPlain);
+    commitLive();
     if (busy) return;
-    var next = Math.max(0, Math.min(view + dir * step(), maxView()));
+    var jump = continuing ? dir : dir * step();
+    var limit = continuing ? Math.max(0, pages.length - 1) : maxView();
+    var next = Math.max(0, Math.min(view + jump, limit));
     if (next === view) return;
     busy = true;
     var spread = document.getElementById("spread");
@@ -321,51 +359,126 @@
     resizeTimer = window.setTimeout(function () { layout(true); }, 120);
   });
 
-  var excerptBtn = document.getElementById("excerpt");
-  var picked = "";
-
-  function pageSelection() {
-    var sel = window.getSelection();
-    if (!sel || sel.isCollapsed || !sel.rangeCount) return "";
-    var node = sel.anchorNode;
-    var el = node && (node.nodeType === 1 ? node : node.parentElement);
-    if (!el || !el.closest || !el.closest(".body")) return "";
-    return sel.toString().replace(/[ \t\u3000]+/g, "").replace(/\n+/g, "\n").trim();
+  function pointOffset(container, offset) {
+    if (!container) return null;
+    if (container.nodeType === 3) {
+      var host = container.parentElement && container.parentElement.closest("[data-at]");
+      if (!host) return null;
+      var base = Number(host.getAttribute("data-at"));
+      var extra = 0;
+      var n = host.firstChild;
+      while (n && n !== container) {
+        extra += (n.textContent || "").length;
+        n = n.nextSibling;
+      }
+      return base + extra + offset;
+    }
+    if (container.nodeType !== 1) return null;
+    if (offset >= container.childNodes.length) {
+      var tail = container.closest("[data-at]");
+      if (!tail) return null;
+      return Number(tail.getAttribute("data-at")) + tail.textContent.length;
+    }
+    var child = container.childNodes[offset];
+    if (!child) return null;
+    if (child.nodeType === 3) return pointOffset(child, 0);
+    var marked = child.nodeType === 1 && child.hasAttribute("data-at") ? child : child.querySelector && child.querySelector("[data-at]");
+    if (!marked) return null;
+    return Number(marked.getAttribute("data-at"));
   }
 
-  function narrow() {
-    return window.matchMedia("(max-width: 860px)").matches;
+  function rangeOffsets() {
+    var sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    var range = sel.getRangeAt(0);
+    var start = pointOffset(range.startContainer, range.startOffset);
+    var end = pointOffset(range.endContainer, range.endOffset);
+    if (start == null || end == null || start === end) return null;
+    if (end < start) {
+      var swap = start;
+      start = end;
+      end = swap;
+    }
+    return { start: start, end: end };
   }
 
-  function placeExcerpt() {
-    if (!document.getElementById("card-sheet").hidden) {
-      excerptBtn.hidden = true;
+  function addPart(start, end) {
+    if (!(end > start)) return;
+    var next = parts.concat([{ start: start, end: end }]);
+    next.sort(function (a, b) { return a.start - b.start; });
+    var merged = [];
+    next.forEach(function (part) {
+      var last = merged[merged.length - 1];
+      if (last && part.start <= last.end + 40) {
+        last.start = Math.min(last.start, part.start);
+        last.end = Math.max(last.end, part.end);
+      } else {
+        merged.push({ start: part.start, end: part.end });
+      }
+    });
+    parts = merged;
+  }
+
+  function rangesNow() {
+    var all = parts.slice();
+    var live = rangeOffsets();
+    if (live) all = all.concat([live]);
+    all.sort(function (a, b) { return a.start - b.start; });
+    var merged = [];
+    all.forEach(function (part) {
+      var last = merged[merged.length - 1];
+      if (last && part.start <= last.end + 40) {
+        last.start = Math.min(last.start, part.start);
+        last.end = Math.max(last.end, part.end);
+      } else {
+        merged.push({ start: part.start, end: part.end });
+      }
+    });
+    return merged;
+  }
+
+  function quoteNow() {
+    var text = rangesNow().map(function (part) {
+      return flowText.slice(part.start, part.end).replace(/\n+/g, "\n").trim();
+    }).filter(Boolean).join("\n");
+    if (savedPlain && text) return savedPlain + "\n" + text;
+    return savedPlain || text;
+  }
+
+  function commitLive() {
+    var live = rangeOffsets();
+    if (live) addPart(live.start, live.end);
+  }
+
+  function refreshPick() {
+    var bar = document.getElementById("pick");
+    var note = document.getElementById("pick-note");
+    var make = document.getElementById("pick-make");
+    if (!bar) return;
+    var text = quoteNow();
+    var sheet = document.getElementById("card-sheet");
+    if (!text || (sheet && !sheet.hidden)) {
+      bar.hidden = true;
       return;
     }
-    var sel = window.getSelection();
-    picked = pageSelection();
-    if (!picked) {
-      excerptBtn.hidden = true;
-      return;
+    bar.hidden = false;
+    var traditional = J.lang() === "t";
+    make.textContent = traditional ? "做成書籤" : "做成书签";
+    document.getElementById("pick-cancel").textContent = traditional ? "取消" : "取消";
+    if (parts.length && rangeOffsets()) {
+      note.textContent = traditional ? "前後頁已經接上，可以做成一張書籤。" : "前后页已经接上，可以做成一张书签。";
+    } else if (parts.length || savedPlain) {
+      note.textContent = traditional ? "上頁已選。在這一頁再選後面的文字，會接到同一張書籤。" : "上页已选。在这一页再选后面的文字，会接到同一张书签。";
+    } else {
+      note.textContent = traditional ? "翻頁不會丟掉這段。下頁再選，會接到同一張書籤。" : "翻页不会丢掉这段。下页再选，会接到同一张书签。";
     }
-    excerptBtn.hidden = false;
-    excerptBtn.textContent = J.lang() === "t" ? "做成書籤" : "做成书签";
-    if (narrow()) return;
-    var rect = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null;
-    excerptBtn.style.bottom = "auto";
-    excerptBtn.style.transform = "none";
-    if (!rect || (!rect.width && !rect.height)) {
-      excerptBtn.style.top = "auto";
-      excerptBtn.style.bottom = "28px";
-      excerptBtn.style.left = "50%";
-      excerptBtn.style.transform = "translateX(-50%)";
-      return;
-    }
-    var top = rect.top - 46;
-    if (top < 58) top = Math.min(window.innerHeight - 48, rect.bottom + 8);
-    var left = rect.left + Math.min(rect.width, 160) / 2 - 52;
-    excerptBtn.style.top = top + "px";
-    excerptBtn.style.left = Math.max(10, Math.min(window.innerWidth - 118, left)) + "px";
+  }
+
+  function clearPick() {
+    parts = [];
+    savedPlain = "";
+    if (window.getSelection) window.getSelection().removeAllRanges();
+    refreshPick();
   }
 
   var openedAt = 0;
@@ -375,13 +488,12 @@
       e.stopPropagation();
     }
     if (Date.now() - openedAt < 600) return;
-    if (!picked) picked = pageSelection();
-    if (!picked) return;
+    var text = quoteNow();
+    if (!text) return;
     openedAt = Date.now();
-    excerptBtn.hidden = true;
-    if (window.getSelection) window.getSelection().removeAllRanges();
+    clearPick();
     window.JinggeCards.open({
-      text: picked,
+      text: text,
       title: J.field(book.title),
       translator: J.field(book.translator),
       label: J.field(book.label),
@@ -392,14 +504,14 @@
   var selTimer = 0;
   document.addEventListener("selectionchange", function () {
     window.clearTimeout(selTimer);
-    selTimer = window.setTimeout(placeExcerpt, 80);
+    selTimer = window.setTimeout(refreshPick, 80);
   });
-  document.addEventListener("touchend", function () {
-    window.setTimeout(placeExcerpt, 320);
-  }, { passive: true });
-  excerptBtn.addEventListener("pointerdown", function (e) { e.preventDefault(); });
-  excerptBtn.addEventListener("pointerup", openExcerpt);
-  excerptBtn.addEventListener("click", openExcerpt);
+  document.getElementById("pick-make").addEventListener("click", openExcerpt);
+  document.getElementById("pick-cancel").addEventListener("click", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    clearPick();
+  });
 
   syncChrome();
   layout(false);
