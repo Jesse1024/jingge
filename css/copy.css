@@ -166,13 +166,46 @@ html, body {
 
 @media (max-width: 720px) {
   .desk {
-    grid-template-columns: minmax(0, 1fr) 128px;
-    gap: 8px;
-    padding: 46px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    gap: 0;
+    padding: 46px 0 0;
   }
-  .leaf { padding: 8px; }
-  .side { padding: 16px 12px; gap: 14px; }
-  .side button { font-size: 16px; letter-spacing: 0.08em; }
-  .pen input { font-size: 20px; }
-  .hint { font-size: 13px; }
+  .leaf {
+    flex: 1;
+    min-height: 0;
+    margin: 0 8px 8px;
+    overflow: auto;
+    padding: 8px;
+  }
+  .grid {
+    width: max-content;
+    min-width: 100%;
+    height: auto;
+    align-content: start;
+  }
+  .cell { width: 46px; height: 46px; }
+  .ghost, .ink { font-size: 28px; }
+  .ghost { filter: none; opacity: 0.78; }
+  .side {
+    flex: none;
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px 14px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.28);
+  }
+  .side button { font-size: 16px; letter-spacing: 0.06em; }
+  #count { margin-left: auto; font-size: 13px; }
+  .hint { display: none; }
+  .pen { flex: 1 1 100%; }
+  .pen input {
+    font-size: 18px;
+    min-height: 46px;
+    padding: 8px 2px;
+  }
 }

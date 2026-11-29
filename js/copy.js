@@ -115,7 +115,17 @@
 
   var rowsUsed = 16;
 
+  function phone() {
+    return window.matchMedia("(max-width: 720px)").matches;
+  }
+
   function fit() {
+    if (phone()) {
+      rowsUsed = 11;
+      grid.style.gridTemplateRows = "repeat(11, 46px)";
+      grid.style.setProperty("--cell", "46px");
+      return;
+    }
     var leaf = document.getElementById("leaf");
     var box = leaf.getBoundingClientRect();
     var n = passage.length || 1;
@@ -144,6 +154,7 @@
   }
 
   function wash(index) {
+    if (phone()) return "0.82";
     var row = index % rowsUsed;
     var fade = rowsUsed > 1 ? row / (rowsUsed - 1) : 0;
     return (0.55 - fade * 0.32).toFixed(3);
@@ -167,6 +178,8 @@
     sheet.classList.toggle("done", done);
     hint.textContent = done ? word.done : word.hint;
     countEl.textContent = word.seen + " " + (J.zhNum ? J.zhNum(cursor) : cursor) + " / " + (J.zhNum ? J.zhNum(passage.length) : passage.length);
+    var current = grid.querySelector(".now");
+    if (current && phone()) current.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
   function miss() {
