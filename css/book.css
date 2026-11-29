@@ -419,6 +419,155 @@ button, a { font-family: inherit; }
 .turns button:hover { background: rgba(20, 16, 12, 0.78); }
 .turns button:disabled { opacity: 0.28; cursor: default; }
 
+.progress {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #cbb892;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  pointer-events: none;
+}
+
+.progress-track {
+  width: min(240px, 32vw);
+  height: 2px;
+  background: rgba(234, 220, 196, 0.22);
+}
+
+.progress-track i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--cinnabar);
+}
+
+#excerpt {
+  position: fixed;
+  z-index: 5;
+  padding: 7px 12px;
+  border: 1px solid rgba(143, 45, 42, 0.7);
+  background: #f3e6c8;
+  color: var(--cinnabar);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+#excerpt[hidden] { display: none; }
+
+.card-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 28px 18px;
+  background: rgba(12, 9, 7, 0.72);
+}
+
+.card-sheet[hidden] { display: none; }
+
+.card-panel {
+  width: min(760px, 100%);
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  padding: 22px 22px 26px;
+  background:
+    repeating-linear-gradient(0deg, rgba(120, 80, 40, 0.035) 0 1px, transparent 1px 3px),
+    var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.4);
+}
+
+.card-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.card-bar h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+}
+
+.card-bar button,
+#card-save {
+  border: none;
+  background: none;
+  color: var(--cinnabar);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.card-templates {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.card-templates button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  background: none;
+  cursor: pointer;
+  color: var(--tea);
+}
+
+.card-templates button.on {
+  border-color: var(--cinnabar);
+  color: var(--cinnabar);
+}
+
+.card-templates canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+}
+
+.card-templates span {
+  display: block;
+  padding: 6px 0 2px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+}
+
+#card-preview {
+  display: block;
+  width: min(320px, 70%);
+  height: auto;
+  margin: 0 auto;
+  box-shadow: 0 12px 28px rgba(40, 24, 10, 0.18);
+}
+
+.card-hint {
+  margin: 14px 0 8px;
+  color: #5c4632;
+  font-size: 13px;
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+}
+
+#card-save {
+  display: block;
+  margin-left: auto;
+  padding: 8px 2px;
+  font-size: 16px;
+}
+
 .pg-l,
 .pg-r { flex-direction: column; }
 .pg-l .tian,
@@ -563,6 +712,10 @@ button, a { font-family: inherit; }
   }
   .turns { right: 6px; }
   .turns button { min-width: 64px; padding: 8px 4px; }
+  .progress { bottom: 8px; gap: 8px; }
+  .progress-track { width: min(140px, 36vw); }
+  .card-templates { gap: 8px; }
+  #card-preview { width: min(260px, 78%); }
   .sheet { padding: 32px 20px 40px; }
 }
 

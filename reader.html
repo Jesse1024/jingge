@@ -17,9 +17,27 @@
     <a href="colophon.html">來源</a>
   </header>
   <main class="stage" id="stage"></main>
+  <div class="progress" id="progress">
+    <div class="progress-track" aria-hidden="true"><i id="progress-fill"></i></div>
+    <span id="progress-label"></span>
+  </div>
+  <button type="button" id="excerpt" hidden>做成书签</button>
+  <div class="card-sheet" id="card-sheet" hidden>
+    <div class="card-panel" role="dialog" aria-modal="true" aria-labelledby="card-title">
+      <header class="card-bar">
+        <h2 id="card-title">做成书签</h2>
+        <button type="button" id="card-close">关闭</button>
+      </header>
+      <div class="card-templates" id="card-templates"></div>
+      <canvas id="card-preview" width="1080" height="1440"></canvas>
+      <p class="card-hint" id="card-hint"></p>
+      <button type="button" id="card-save">保存书签</button>
+    </div>
+  </div>
   <script src="data/library.js"></script>
   <script src="data/notes.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/cards.js"></script>
   <script src="js/reader.js"></script>
 </body>
 </html>
