@@ -9,7 +9,9 @@
     var traditional = J.lang() === "t";
     document.documentElement.lang = traditional ? "zh-Hant" : "zh-Hans";
     nameEl.textContent = J.field(window.LIBRARY.name);
-    var srcLink = document.querySelector(".mark a.quiet");
+    var fishLink = document.getElementById("fish-link");
+    if (fishLink) fishLink.textContent = traditional ? "木魚" : "木鱼";
+    var srcLink = document.querySelector(".mark a.quiet[href='colophon.html']");
     if (srcLink) srcLink.textContent = traditional ? "來源" : "来源";
     var n = window.LIBRARY.books.length;
     var cn = "零一二三四五六七八九十";

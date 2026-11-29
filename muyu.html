@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>木魚 · 經閣</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  <link rel="stylesheet" href="css/muyu.css?v=7">
+</head>
+<body>
+  <canvas id="stage" aria-label="殿內木魚"></canvas>
+  <div class="veil" aria-hidden="true"></div>
+  <div class="hem" aria-hidden="true"></div>
+  <a class="back" href="index.html">經閣</a>
+  <p class="note" id="note">殿裡由緩入急。課誦取不緩不急的一下一下。</p>
+  <p class="prompt" id="prompt">點一下，就一直敲</p>
+  <div class="bar" id="bar">
+    <button type="button" class="go" id="go" aria-pressed="false">開啟</button>
+    <div class="paces" role="group" aria-label="快慢">
+      <button type="button" data-bpm="60" id="pace-slow">起腔</button>
+      <button type="button" data-bpm="80" id="pace-mid" aria-pressed="true">課誦</button>
+      <button type="button" data-bpm="112" id="pace-fast">持咒</button>
+    </div>
+    <label class="tune">
+      <input id="rate" type="range" min="40" max="160" step="1" value="80" aria-label="每分鐘幾下">
+      <p class="bpm" id="bpm">每分八十</p>
+    </label>
+  </div>
+  <script src="js/common.js?v=7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="js/muyu.js?v=11"></script>
+</body>
+</html>
