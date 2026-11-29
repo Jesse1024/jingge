@@ -719,6 +719,8 @@ button, a { font-family: inherit; }
     grid-template-columns: 1fr;
     align-items: start;
     padding: 28px 18px 36px;
+    overflow: visible;
+    height: auto;
   }
 
   .mark { align-self: start; }
@@ -726,14 +728,16 @@ button, a { font-family: inherit; }
 
   .row {
     min-height: 0;
-    justify-content: flex-start;
-    overflow-x: auto;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    overflow: visible;
     padding-bottom: 8px;
-    gap: 22px;
+    gap: 22px 18px;
   }
 
-  .vol { width: 86px; flex: none; }
-  .vol .cover { height: 250px; }
+  .vol { width: 86px; flex: 0 0 86px; }
+  .vol .cover { height: 220px; }
 
   .bar {
     opacity: 1;
